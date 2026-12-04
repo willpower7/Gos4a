@@ -4,6 +4,9 @@
           fetch="https://github.com/LineageOS/"
           revision="refs/heads/lineage-24.0" />
 
+  <!-- Titan M1 recovery support -->
+  <project path="external/nos/host/generic" name="platform/external/nos/host/generic" remote="aosp" revision="refs/tags/android-17.0.0_r1" clone-depth="1" />
+
   <!-- Pixel / Lineage HAL & compatibility shims -->
   <project path="hardware/google/pixel" name="android_hardware_google_pixel" remote="lineage" clone-depth="1" />
   <project path="hardware/google/pixel-sepolicy" name="android_hardware_google_pixel-sepolicy" remote="lineage" clone-depth="1" />
