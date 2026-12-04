@@ -57,9 +57,9 @@ echo "==> Installing kernel UAPI headers to $PREBUILT_OUT/kernel-headers"
 rm -rf "$PREBUILT_OUT/kernel-headers"
 make "${MAKE_ARGS[@]}" INSTALL_HDR_PATH="$PREBUILT_OUT/kernel-headers" headers_install
 if [[ -d "$KSRC/techpack/audio/include/uapi" ]]; then
-  cp -rn "$KSRC/techpack/audio/include/uapi/"* "$PREBUILT_OUT/kernel-headers/include/"
+  cp -r --update=none "$KSRC/techpack/audio/include/uapi/"* "$PREBUILT_OUT/kernel-headers/include/"
 fi
-find "$PREBUILT_OUT/kernel-headers" \( -name '..install.cmd' -o -name '.install' \) -delete
+find "$PREBUILT_OUT/kernel-headers" \( -name '..install.cmd' -o -name '.install' -o -name 'Android.mk' -o -name 'Android.bp' \) -delete
 
 cat > "$PREBUILT_OUT/Android.bp" <<'EOF'
 cc_library_headers {
