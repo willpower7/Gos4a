@@ -21,6 +21,7 @@ rm -rf \
 
 # Install GrapheneOS 17 adaptation files
 cp -f "$SRC_OVERLAY/sunfish.mk" "$TARGET_DIR/sunfish.mk"
+cp -f "$SRC_OVERLAY/Android.mk" "$TARGET_DIR/Android.mk"
 cp -f "$SRC_OVERLAY/AndroidProducts.mk" "$TARGET_DIR/AndroidProducts.mk"
 cp -f "$SRC_OVERLAY/BoardConfigGos.mk" "$TARGET_DIR/BoardConfigGos.mk"
 cp -f "$SRC_OVERLAY/device-gos.mk" "$TARGET_DIR/device-gos.mk"

@@ -1,0 +1,20 @@
+diff --git a/gralloc/Android.bp b/gralloc/Android.bp
+index 944b2751..0ecb95f2 100644
+--- a/gralloc/Android.bp
++++ b/gralloc/Android.bp
+@@ -70,14 +70,11 @@ cc_library_shared {
+     cflags: [
+         "-DLOG_TAG=\"qdgralloc\"",
+         "-D__QTI_DISPLAY_GRALLOC__",
++        "-DGRALLOC_HANDLE_HAS_RESERVED_SIZE",
+         "-Wno-sign-conversion",
+         "-Wno-unused-parameter",
+         "-Wno-unused-variable",
+     ],
+-    export_cflags: select(soong_config_variable("qtidisplay", "gralloc_handle_has_reserved_size"), {
+-        "true": ["-DGRALLOC_HANDLE_HAS_RESERVED_SIZE"],
+-        default: [],
+-    }),
+     srcs: [
+         "gr_allocator.cpp",
+         "gr_buf_mgr.cpp",

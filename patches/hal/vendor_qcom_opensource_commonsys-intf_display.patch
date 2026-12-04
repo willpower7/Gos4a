@@ -1,0 +1,51 @@
+diff --git a/Android.bp b/Android.bp
+index f345066b..22955cc5 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -4,16 +4,6 @@ soong_namespace {
+ cc_library_headers {
+     name: "display_intf_headers",
+     vendor_available: true,
+-    export_cflags: select(soong_config_variable("qtidisplay", "gralloc_handle_has_custom_content_md_reserved_size"), {
+-        "true": ["-DGRALLOC_HANDLE_HAS_CUSTOM_CONTENT_MD_RESERVED_SIZE"],
+-        default: [],
+-    }) + select(soong_config_variable("qtidisplay", "gralloc_handle_has_reserved_size"), {
+-        "true": ["-DGRALLOC_HANDLE_HAS_RESERVED_SIZE"],
+-        default: [],
+-    }) + select(soong_config_variable("qtidisplay", "gralloc_handle_has_ubwcp_format"), {
+-        "true": ["-DGRALLOC_HANDLE_HAS_UBWCP_FORMAT"],
+-        default: [],
+-    }),
+     export_include_dirs: [
+         "gralloc",
+         "include",
+diff --git a/gralloc/QtiGrallocPriv.h b/gralloc/QtiGrallocPriv.h
+index 2d2debda..0a9b059f 100644
+--- a/gralloc/QtiGrallocPriv.h
++++ b/gralloc/QtiGrallocPriv.h
+@@ -39,6 +39,10 @@
+ #ifndef __QTIGRALLOCPRIV_H__
+ #define __QTIGRALLOCPRIV_H__
+ 
++#ifndef GRALLOC_HANDLE_HAS_RESERVED_SIZE
++#define GRALLOC_HANDLE_HAS_RESERVED_SIZE 1
++#endif
++
+ #include <color_metadata.h>
+ #include <cutils/native_handle.h>
+ #include <log/log.h>
+diff --git a/gralloc/gr_priv_handle.h b/gralloc/gr_priv_handle.h
+index 61c85856..c7e969c7 100644
+--- a/gralloc/gr_priv_handle.h
++++ b/gralloc/gr_priv_handle.h
+@@ -26,6 +26,10 @@
+ #ifndef __GR_PRIV_HANDLE_H__
+ #define __GR_PRIV_HANDLE_H__
+ 
++#ifndef GRALLOC_HANDLE_HAS_RESERVED_SIZE
++#define GRALLOC_HANDLE_HAS_RESERVED_SIZE 1
++#endif
++
+ #include <log/log.h>
+ #include <hardware/gralloc.h>
+ #include <hardware/gralloc1.h>
