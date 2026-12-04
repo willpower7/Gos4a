@@ -53,6 +53,33 @@ mkdir -p "$KOUT/modules_staging" "$PREBUILT_OUT/modules"
 make "${MAKE_ARGS[@]}" INSTALL_MOD_STRIP=1 INSTALL_MOD_PATH="$KOUT/modules_staging" modules_install
 find "$KOUT/modules_staging" -name '*.ko' -exec cp -f {} "$PREBUILT_OUT/modules/" \;
 
+echo "==> Installing kernel UAPI headers to $PREBUILT_OUT/kernel-headers"
+rm -rf "$PREBUILT_OUT/kernel-headers"
+make "${MAKE_ARGS[@]}" INSTALL_HDR_PATH="$PREBUILT_OUT/kernel-headers" headers_install
+if [[ -d "$KSRC/techpack/audio/include/uapi" ]]; then
+  cp -rn "$KSRC/techpack/audio/include/uapi/"* "$PREBUILT_OUT/kernel-headers/include/"
+fi
+find "$PREBUILT_OUT/kernel-headers" \( -name '..install.cmd' -o -name '.install' \) -delete
+
+cat > "$PREBUILT_OUT/Android.bp" <<'EOF'
+cc_library_headers {
+    name: "generated_kernel_headers",
+    vendor_available: true,
+    recovery_available: true,
+    product_available: true,
+    export_include_dirs: ["kernel-headers/include"],
+}
+
+cc_defaults {
+    name: "generated_kernel_header_defaults",
+    vendor_available: true,
+    recovery_available: true,
+    product_available: true,
+    header_libs: ["generated_kernel_headers"],
+    export_header_lib_headers: ["generated_kernel_headers"],
+}
+EOF
+
 echo "==> Kernel build complete:"
 ls -lh "$PREBUILT_OUT/Image.lz4" "$PREBUILT_OUT/dtbo.img" "$PREBUILT_OUT/sdmmagpie.dtb"
 ls -la "$PREBUILT_OUT/modules/"
