@@ -1,0 +1,66 @@
+# Clean GrapheneOS blob list for Pixel 4a (sunfish) extracted from TQ3A.230805.001.S2
+# Strips AiAi, AmbientSense, Hotword, HardwareInfo, PixelCameraServices, CarrierServices/Settings, VZW/Sprint/USCC DM bloat, HbmSVManager
+
+# product partition
+
+# Felica
+product/etc/felica/common.cfg
+product/etc/felica/mfm.cfg
+product/etc/felica/mfs.cfg
+
+# Permissions & hardware sysconfig
+product/etc/sysconfig/GoogleCamera_6gb_or_more_ram.xml
+product/etc/sysconfig/google-hiddenapi-package-whitelist.xml
+product/etc/sysconfig/nexus.xml
+
+# Qualcomm Radio
+product/app/uimremoteclient/uimremoteclient.apk
+product/app/uimremoteserver/uimremoteserver.apk
+product/etc/permissions/UimService.xml
+product/etc/permissions/uimremoteclient.xml
+product/etc/permissions/uimremoteserver.xml
+product/framework/uimremoteclientlibrary.jar
+product/framework/uimremoteserverlibrary.jar
+product/framework/uimservicelibrary.jar
+
+# system_ext partition
+
+# Permissions
+system_ext/etc/permissions/privapp-permissions-google-se.xml:system_ext/etc/permissions/privapp-permissions-google-se-lineage.xml
+
+# Qualcomm IMS
+system_ext/etc/permissions/org_codeaurora_ims.xml
+system_ext/lib64/lib-imsvideocodec.so
+system_ext/lib64/lib-imsvt.so
+system_ext/lib64/lib-imsvtextutils.so
+system_ext/lib64/lib-imsvtutils.so
+system_ext/lib64/libdiag_system.so
+system_ext/lib64/libimscamera_jni.so;SYMLINK=system_ext/priv-app/ims/lib/arm64/libimscamera_jni.so
+system_ext/lib64/libimsmedia_jni.so;SYMLINK=system_ext/priv-app/ims/lib/arm64/libimsmedia_jni.so
+system_ext/lib64/vendor.qti.diaghal@1.0.so
+system_ext/lib64/vendor.qti.imsrtpservice@3.0.so
+system_ext/priv-app/ims/ims.apk
+
+# Qualcomm Radio
+system_ext/app/QtiTelephonyService/QtiTelephonyService.apk
+system_ext/app/atfwd/atfwd.apk
+system_ext/app/uceShimService/uceShimService.apk
+system_ext/etc/permissions/com.qualcomm.qcrilmsgtunnel.xml
+system_ext/etc/permissions/qcrilhook.xml
+system_ext/etc/sysconfig/qti_telephony_system_packages_config.xml
+system_ext/etc/vintf/manifest/vendor.qti.hardware.radio.atcmdfwd@1.0.xml
+system_ext/framework/qcrilhook.jar
+system_ext/priv-app/qcrilmsgtunnel/qcrilmsgtunnel.apk
+
+# Radio core (from S2)
+system_ext/priv-app/grilservice/grilservice.apk;PRESIGNED
+system_ext/etc/permissions/google-ril.xml
+system_ext/framework/RadioConfigLib.jar
+system_ext/framework/google-ril.jar
+system_ext/priv-app/RilConfigService/RilConfigService.apk
+
+# SecureUI (from S2)
+system_ext/lib64/libsecureuisvc_jni.so;SYMLINK=system_ext/app/com.qualcomm.qti.services.secureui/lib/arm64/libsecureuisvc_jni.so
+system_ext/app/com.qualcomm.qti.services.secureui/com.qualcomm.qti.services.secureui.apk
+system_ext/lib64/libsecureui_svcsock_system.so
+system_ext/lib64/vendor.qti.hardware.tui_comm@1.0.so

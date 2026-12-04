@@ -1,0 +1,2 @@
+# Allow init to invoke citadel_updater in init_citadel domain for sys.erase_secure_element
+domain_auto_trans(init, citadel_updater_exec, init_citadel)

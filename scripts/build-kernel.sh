@@ -50,7 +50,7 @@ cp -f "$KOUT/arch/arm64/boot/dts/google/qcom-base/sdmmagpie.dtb" "$PREBUILT_OUT/
 
 rm -rf "$KOUT/modules_staging" "$PREBUILT_OUT/modules"
 mkdir -p "$KOUT/modules_staging" "$PREBUILT_OUT/modules"
-make "${MAKE_ARGS[@]}" INSTALL_MOD_PATH="$KOUT/modules_staging" modules_install
+make "${MAKE_ARGS[@]}" INSTALL_MOD_STRIP=1 INSTALL_MOD_PATH="$KOUT/modules_staging" modules_install
 find "$KOUT/modules_staging" -name '*.ko' -exec cp -f {} "$PREBUILT_OUT/modules/" \;
 
 echo "==> Kernel build complete:"

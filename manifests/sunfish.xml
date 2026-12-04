@@ -9,6 +9,8 @@
   <project path="hardware/google/pixel-sepolicy" name="android_hardware_google_pixel-sepolicy" remote="lineage" clone-depth="1" />
   <project path="hardware/lineage/compat" name="android_hardware_lineage_compat" remote="lineage" clone-depth="1" />
   <project path="hardware/lineage/interfaces" name="android_hardware_lineage_interfaces" remote="lineage" clone-depth="1" />
+  <project path="prebuilts/extract-tools" name="android_prebuilts_extract-tools" remote="lineage" clone-depth="1" />
+  <project path="lineage/scripts" name="scripts" remote="lineage" revision="refs/heads/main" clone-depth="1" />
   <project path="tools/extract-utils" name="android_tools_extract-utils" remote="lineage" clone-depth="1" />
 
   <!-- Qualcomm SM8150 / SM7150 HALs for sunfish -->
