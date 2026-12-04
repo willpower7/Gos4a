@@ -1,0 +1,29 @@
+From aa742788c5b23e516de22752510ec725dfc211e3 Mon Sep 17 00:00:00 2001
+From: Jenny Ho <hsiufangho@google.com>
+Date: Fri, 18 Oct 2024 15:26:24 +0800
+Subject: [PATCH 5/8] google_battery: disable adaptive charging with limited
+ charging profile
+
+Change-Id: I71fa7044d04497cd4481d7576312ab140eeb7d22
+Signed-off-by: Jenny Ho <hsiufangho@google.com>
+---
+ drivers/power/supply/google/google_battery.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/drivers/power/supply/google/google_battery.c b/drivers/power/supply/google/google_battery.c
+index 961c8ca58..978cc4ab9 100644
+--- a/drivers/power/supply/google/google_battery.c
++++ b/drivers/power/supply/google/google_battery.c
+@@ -4171,6 +4171,9 @@ static ssize_t charge_deadline_store(struct device *dev,
+ 	long long deadline_s;
+ 	bool changed;
+ 
++	if (batt_drv->chg_profile.debug_chg_profile)
++		return count;
++
+ 	/* API works in seconds */
+ 	deadline_s = simple_strtoll(buf, NULL, 10);
+ 
+-- 
+2.43.0
+

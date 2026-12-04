@@ -1,0 +1,23 @@
+# Gos4a msm-4.14 kernel hardening fragment for Pixel 4a (sunfish)
+# Verified against kernel-build/msm-4.14 Kconfig options (Clang + LTO + CFI + SCS build)
+
+# Stack & heap memory initialization
+CONFIG_INIT_STACK_ALL_ZERO=y
+CONFIG_INIT_ON_ALLOC_DEFAULT_ON=y
+CONFIG_INIT_ON_FREE_DEFAULT_ON=y
+
+# SLAB allocator hardening
+CONFIG_SLAB_FREELIST_HARDENED=y
+CONFIG_SLAB_FREELIST_RANDOM=y
+
+# Kernel isolation, KASLR & data integrity
+CONFIG_UNMAP_KERNEL_AT_EL0=y
+CONFIG_RANDOMIZE_MODULE_REGION_FULL=y
+CONFIG_DEBUG_LIST=y
+
+# Access-control & infoleak mitigations
+CONFIG_SECURITY_YAMA=y
+CONFIG_SECURITY_DMESG_RESTRICT=y
+CONFIG_BPF_UNPRIV_DEFAULT_OFF=y
+# Note: CONFIG_USER_NS already defaults to n in msm-4.14
+# Note: CONFIG_FORTIFY_SOURCE in 4.14 depends on !CC_IS_CLANG, so omitted for Clang builds

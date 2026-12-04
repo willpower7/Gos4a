@@ -30,4 +30,6 @@ This document tracks security posture, patch sources, and hardware/firmware boun
 
 | Date | Component | CVE / Advisory / Upstream Tag | Status |
 | :--- | :--- | :--- | :--- |
-| *Pending* | Baseline Bringup | GrapheneOS `17` + `msm-4.14` (`lineage-24.0`) | Planned |
+| 2026-12-03 | `msm-4.14` (`sunfish` battery) | `TQ3A.230805.001.S2` Lishen (`8230020501`) safety patches (`36d0213d1`..`c6d66c401`) | Applied on `gos4a-17` |
+| 2026-12-03 | `msm-4.14` (hardening) | `kernel/gos4a_hardening.fragment` (`INIT_STACK_ALL_ZERO`, `INIT_ON_ALLOC/FREE`, `SLAB_FREELIST_*`, `UNMAP_KERNEL_AT_EL0`, Yama, `DMESG_RESTRICT`, `BPF_UNPRIV_DEFAULT_OFF`) | Ready for kernel build |
+| *Pending* | Baseline Bringup | GrapheneOS `17` + `msm-4.14` (`lineage-24.0` + `gos4a-17`) | Syncing AOSP `17` |

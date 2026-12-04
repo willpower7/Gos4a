@@ -1,0 +1,53 @@
+From 36d0213d185f658e9baaf651f6a57fbf221c14e1 Mon Sep 17 00:00:00 2001
+From: Jenny Ho <hsiufangho@google.com>
+Date: Wed, 4 Sep 2024 16:36:37 +0800
+Subject: [PATCH 1/8] google_battery: add node as input in
+ batt_init_chg_profile
+
+The node may come from different dts data, adding the node as input
+for dynamic encoding.
+
+Bug: 314941529
+Change-Id: Ie62239cda0515dc055e60cf2a854b766fe98f64d
+Signed-off-by: Jenny Ho <hsiufangho@google.com>
+---
+ drivers/power/supply/google/google_battery.c | 7 ++-----
+ 1 file changed, 2 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/power/supply/google/google_battery.c b/drivers/power/supply/google/google_battery.c
+index 305eda8b2..27b879104 100644
+--- a/drivers/power/supply/google/google_battery.c
++++ b/drivers/power/supply/google/google_battery.c
+@@ -3202,10 +3202,9 @@ static int batt_chg_logic(struct batt_drv *batt_drv)
+ }
+ 
+ /* charge profile not in battery */
+-static int batt_init_chg_profile(struct batt_drv *batt_drv)
++static int batt_init_chg_profile(struct batt_drv *batt_drv, struct device_node *node)
+ {
+ 	struct gbms_chg_profile *profile = &batt_drv->chg_profile;
+-	struct device_node *node = batt_drv->device->of_node;
+ 	int ret = 0;
+ 
+ 	/* handle retry */
+@@ -3243,8 +3242,6 @@ static int batt_init_chg_profile(struct batt_drv *batt_drv)
+ 		}
+ 
+ 		if (batt_drv->battery_capacity == 0) {
+-			struct device_node *node = batt_drv->device->of_node;
+-
+ 			ret = of_property_read_u32(node,
+ 					"google,chg-battery-default-capacity",
+ 						&batt_drv->battery_capacity);
+@@ -5948,7 +5945,7 @@ static void google_battery_init_work(struct work_struct *work)
+ 		batt_drv->ssoc_state.save_soc_available = true;
+ 
+ 	/* chg_profile will use cycle_count when aacr is enabled */
+-	ret = batt_init_chg_profile(batt_drv);
++	ret = batt_init_chg_profile(batt_drv, node);
+ 	if (ret == -EPROBE_DEFER)
+ 		goto retry_init_work;
+ 
+-- 
+2.43.0
+

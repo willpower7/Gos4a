@@ -1,0 +1,43 @@
+From fcc44abef860e4fd07364e179119564ccec47787 Mon Sep 17 00:00:00 2001
+From: Jenny Ho <hsiufangho@google.com>
+Date: Tue, 15 Oct 2024 15:09:42 +0800
+Subject: [PATCH 4/8] google_battery: set the corresponding health status
+
+Change-Id: Id0ce194d7830ce3fb78ee34e1e5fe64eac0ca9f5
+Signed-off-by: Jenny Ho <hsiufangho@google.com>
+---
+ drivers/power/supply/google/google_battery.c | 5 +++++
+ drivers/power/supply/google/google_bms.h     | 1 +
+ 2 files changed, 6 insertions(+)
+
+diff --git a/drivers/power/supply/google/google_battery.c b/drivers/power/supply/google/google_battery.c
+index 333212cf8..961c8ca58 100644
+--- a/drivers/power/supply/google/google_battery.c
++++ b/drivers/power/supply/google/google_battery.c
+@@ -5654,6 +5654,11 @@ static int gbatt_get_property(struct power_supply *psy,
+ 		} else if (batt_drv->batt_health !=
+ 			   POWER_SUPPLY_HEALTH_UNKNOWN) {
+ 			val->intval = batt_drv->batt_health;
++		} else if ((int)batt_drv->batt_pack_info[23] == 3) { //LSN
++			val->intval = POWER_SUPPLY_HEALTH_DEAD;
++		} else if ((int)batt_drv->batt_pack_info[23] == 1 && //ATL
++			   batt_drv->cycle_count > AGE_CC_TRIGGER_CC) {
++			val->intval = POWER_SUPPLY_HEALTH_UNSPEC_FAILURE;
+ 		} else if (!batt_drv->fg_psy) {
+ 			val->intval = POWER_SUPPLY_HEALTH_UNKNOWN;
+ 		} else {
+diff --git a/drivers/power/supply/google/google_bms.h b/drivers/power/supply/google/google_bms.h
+index 1ccd93ce3..47c67627f 100644
+--- a/drivers/power/supply/google/google_bms.h
++++ b/drivers/power/supply/google/google_bms.h
+@@ -29,6 +29,7 @@ struct device_node;
+ #define GBMS_CHG_VOLT_NB_LIMITS_MAX 6
+ #define GBMS_CHG_ALG_BUF 500
+ #define GBMS_AACR_DATA_MAX 10
++#define AGE_CC_TRIGGER_CC 800
+ 
+ struct gbms_chg_profile {
+ 	const char *owner_name;
+-- 
+2.43.0
+

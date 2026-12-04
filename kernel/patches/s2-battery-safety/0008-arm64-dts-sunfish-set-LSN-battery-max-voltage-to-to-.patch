@@ -1,0 +1,34 @@
+From c6d66c401d23a399a453b64824bb74945e4708d3 Mon Sep 17 00:00:00 2001
+From: Jenny Ho <hsiufangho@google.com>
+Date: Mon, 4 Nov 2024 17:06:09 +0800
+Subject: [PATCH 8/8] arm64/dts: sunfish: set LSN battery max voltage to to
+ 3.95V
+
+Set LSN battery qcom,max-voltage-uv and qcom,fg-cc-cv-threshold-uv
+to 3.95V to configure qpnp-qg when the driver first starts.
+
+Bug: 376890515
+Change-Id: I175c363e7f468299af8eb4eb034d6b01c8b34962
+Signed-off-by: Jenny Ho <hsiufangho@google.com>
+Signed-off-by: AleX Pelosi <apelosi@google.com>
+---
+ arch/arm64/boot/dts/google/batterydata-qcom-s5-SWD-LSN.dtsi | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/google/batterydata-qcom-s5-SWD-LSN.dtsi b/arch/arm64/boot/dts/google/batterydata-qcom-s5-SWD-LSN.dtsi
+index 94b5d9f1a..f657350b0 100644
+--- a/arch/arm64/boot/dts/google/batterydata-qcom-s5-SWD-LSN.dtsi
++++ b/arch/arm64/boot/dts/google/batterydata-qcom-s5-SWD-LSN.dtsi
+@@ -1,7 +1,7 @@
+ qcom,4255777_Google_S5_SWD_LSN_3080mAH_PM7150 {
+ 	/* 4255777_Google_S5_SWD_LSN_3080mAH_PM7150_averaged_MasterSlave_Nov29th2019 */
+-	qcom,max-voltage-uv = <4450000>;
+-	qcom,fg-cc-cv-threshold-uv = <4440000>;
++	qcom,max-voltage-uv = <3950000>;
++	qcom,fg-cc-cv-threshold-uv = <3950000>;
+ 	qcom,fastchg-current-ma = <1500>;
+ 	qcom,batt-id-kohm = <10>;
+ 	qcom,battery-beta = <3440>;
+-- 
+2.43.0
+

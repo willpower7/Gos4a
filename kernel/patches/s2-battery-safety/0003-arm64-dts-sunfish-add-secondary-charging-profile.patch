@@ -1,0 +1,64 @@
+From bee81379ae5efe5f5ad5c3ebf6c099bd5836e2ed Mon Sep 17 00:00:00 2001
+From: Jenny Ho <hsiufangho@google.com>
+Date: Wed, 4 Sep 2024 18:51:47 +0800
+Subject: [PATCH 3/8] arm64/dts: sunfish: add secondary charging profile
+
+fv limit to 3.95V
+
+Change-Id: Ic5b35f6e74987a1618568aaa06b7dbbc0c24fc77
+Signed-off-by: Jenny Ho <hsiufangho@google.com>
+---
+ .../dts/google/sm7150-sunfish-battery.dtsi    | 37 +++++++++++++++++++
+ 1 file changed, 37 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/google/sm7150-sunfish-battery.dtsi b/arch/arm64/boot/dts/google/sm7150-sunfish-battery.dtsi
+index 43412e810..af44b83a2 100644
+--- a/arch/arm64/boot/dts/google/sm7150-sunfish-battery.dtsi
++++ b/arch/arm64/boot/dts/google/sm7150-sunfish-battery.dtsi
+@@ -231,6 +231,43 @@
+ 		google,bd-trickle-recharge-soc = <80>;
+ 		/* Enable TRICKLE-DEFEND */
+ 		google,bd-trickle-enable;
++
++		google,enable-switch-chg-profile;
++
++		google_debug_chg_profile {
++			google,chg-battery-capacity = <1540>;
++
++			/* charge table for sunfish */
++			google,chg-temp-limits = <0 100 200 420 460 480 550>;
++			google,chg-cv-limits =
++				<3700000 3800000 3950000>;
++			google,chg-cc-limits = <
++				30  10   0
++				50  30  30
++				100 70  50
++				80  50  50
++				50  50   0
++				30   0   0
++			>;
++
++			google,chg-topoff-limits = <250 250 250 500 500 500>;
++
++			/* IRDrop Compensation */
++			google,fv-uv-resolution = <10000>;
++			google,fv-uv-margin-dpct = <1020>;
++			/* tier switch */
++			google,cv-range-accuracy = <80000>;
++			google,cv-otv-margin = <90000>;
++			google,cv-debounce-cnt = <3>;
++			google,cv-tier-ov-cnt = <1>;
++			google,cv-tier-switch-cnt = <3>;
++			/* micro-adjust cc_max to avoid vpack exceeding spec criteria */
++			/* vpack tolerance: 6675uV = 4450mV * 15 / (10 * 1000) */
++			google,chg-last-tier-vpack-tolerance = <6675>;
++			/* decrease and terminal current unit : uA */
++			google,chg-last-tier-dec-current = <50000>;
++			google,chg-last-tier-term-current = <206000>;
++		};
+ 	};
+ 
+ 	google_charger: google,charger {
+-- 
+2.43.0
+
