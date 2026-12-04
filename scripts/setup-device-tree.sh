@@ -35,4 +35,8 @@ cp -r "$SRC_OVERLAY/sepolicy-gos" "$TARGET_DIR/sepolicy-gos"
 sed -i 's|include device/google/sunfish/BoardConfigLineage\.mk|include device/google/sunfish/BoardConfigGos.mk|g' \
   "$TARGET_DIR/BoardConfig-common.mk"
 
+# Update removed virtual_ab_ota_retrofit.mk path for Android 17
+sed -i 's|\$(call inherit-product, \$(SRC_TARGET_DIR)/product/virtual_ab_ota_retrofit\.mk)|$(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota.mk)\n$(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota/compression_retrofit.mk)|g' \
+  "$TARGET_DIR/device.mk"
+
 echo "setup-device-tree: applied GrapheneOS 17 adaptation to $TARGET_DIR"
