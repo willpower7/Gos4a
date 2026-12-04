@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$REPO_ROOT/scripts/env.sh"
+
+KSRC="$REPO_ROOT/kernel-build/msm-4.14"
+KOUT="$REPO_ROOT/kernel-build/out-sunfish"
+PREBUILT_OUT="$REPO_ROOT/aosp/device/google/sunfish-kernel"
+HARDENING_FRAG="$REPO_ROOT/kernel/gos4a_hardening.fragment"
+
+CLANG_BIN="$REPO_ROOT/aosp/prebuilts/clang/host/linux-x86/clang-r547379/bin"
+LIBUFDT_BIN="$REPO_ROOT/aosp/prebuilts/misc/linux-x86/libufdt"
+DTC_BIN="$REPO_ROOT/aosp/prebuilts/misc/linux-x86/dtc"
+BUILD_TOOLS_BIN="$REPO_ROOT/aosp/prebuilts/build-tools/linux-x86/bin"
+
+export PATH="$CLANG_BIN:$LIBUFDT_BIN:$DTC_BIN:$BUILD_TOOLS_BIN:$PATH"
+export LD_LIBRARY_PATH="$REPO_ROOT/aosp/prebuilts/clang/host/linux-x86/clang-r547379/lib:${LD_LIBRARY_PATH:-}"
+export DTC_EXT="$DTC_BIN/dtc"
+
+JOBS="${JOBS:-$(nproc)}"
+
+MAKE_ARGS=(
+  -C "$KSRC"
+  O="$KOUT"
+  ARCH=arm64
+  LLVM=1
+  LLVM_IAS=1
+  CROSS_COMPILE=aarch64-linux-gnu-
+  HOSTCC=clang
+  HOSTCXX=clang++
+)
+
+mkdir -p "$KOUT" "$PREBUILT_OUT"
+
+echo "==> Generating sunfish_defconfig"
+make "${MAKE_ARGS[@]}" sunfish_defconfig
+
+echo "==> Merging Gos4a hardening fragment"
+"$KSRC/scripts/kconfig/merge_config.sh" -m -O "$KOUT" "$KOUT/.config" "$HARDENING_FRAG"
+make "${MAKE_ARGS[@]}" olddefconfig
+
+echo "==> Building Image.lz4, dtbs, dtbo.img, modules (-j$JOBS)"
+make "${MAKE_ARGS[@]}" -j"$JOBS" Image.lz4 dtbs dtbo.img modules
+
+echo "==> Copying artifacts to $PREBUILT_OUT"
+cp -f "$KOUT/arch/arm64/boot/Image.lz4" "$PREBUILT_OUT/Image.lz4"
+cp -f "$KOUT/arch/arm64/boot/dtbo.img" "$PREBUILT_OUT/dtbo.img"
+cp -f "$KOUT/arch/arm64/boot/dts/google/qcom-base/sdmmagpie.dtb" "$PREBUILT_OUT/sdmmagpie.dtb"
+
+rm -rf "$KOUT/modules_staging" "$PREBUILT_OUT/modules"
+mkdir -p "$KOUT/modules_staging" "$PREBUILT_OUT/modules"
+make "${MAKE_ARGS[@]}" INSTALL_MOD_PATH="$KOUT/modules_staging" modules_install
+find "$KOUT/modules_staging" -name '*.ko' -exec cp -f {} "$PREBUILT_OUT/modules/" \;
+
+echo "==> Kernel build complete:"
+ls -lh "$PREBUILT_OUT/Image.lz4" "$PREBUILT_OUT/dtbo.img" "$PREBUILT_OUT/sdmmagpie.dtb"
+ls -la "$PREBUILT_OUT/modules/"
