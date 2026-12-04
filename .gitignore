@@ -1,0 +1,31 @@
+# Build trees, artifacts, and extracted vendor blobs
+aosp/
+out/
+kernel-build/
+downloads/
+vendor-blobs/
+releases/
+ccache/
+
+# Signing keys and secrets (never commit)
+keys/
+*.pem
+*.pk8
+*.key
+*.keystore
+*.jks
+*.p12
+*.crt
+
+# Archives, images, and logs
+*.zip
+*.img
+*.tar
+*.tar.*
+*.log
+
+# Local environment overrides and OS noise
+local.env
+.env
+*.local
+.DS_Store
