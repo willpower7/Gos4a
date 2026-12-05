@@ -26,4 +26,12 @@
   <project path="vendor/qcom/opensource/data-ipa-cfg-mgr-legacy-um" name="android_vendor_qcom_opensource_data-ipa-cfg-mgr" remote="lineage" revision="refs/heads/lineage-24.0-legacy-um" clone-depth="1" />
   <project path="vendor/qcom/opensource/display" name="android_vendor_qcom_opensource_display" remote="lineage" clone-depth="1" />
   <project path="vendor/qcom/opensource/interfaces" name="android_vendor_qcom_opensource_interfaces" remote="lineage" clone-depth="1" />
+
+  <!-- Legacy ION / DMA-BUF / CHRE support for msm-4.14 -->
+  <remove-project name="platform/system/chre" />
+  <remove-project name="platform/system/memory/libdmabufheap" />
+  <remove-project name="platform/system/memory/libion" />
+  <project path="system/chre" name="android_system_chre" remote="lineage" clone-depth="1" />
+  <project path="system/memory/libdmabufheap" name="android_system_memory_libdmabufheap" remote="lineage" clone-depth="1" />
+  <project path="system/memory/libion" name="android_system_memory_libion" remote="lineage" clone-depth="1" />
 </manifest>
