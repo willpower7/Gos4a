@@ -1,0 +1,12 @@
+diff --git a/private/property_contexts b/private/property_contexts
+index 3839fa0..4afc65c 100644
+--- a/private/property_contexts
++++ b/private/property_contexts
+@@ -1415,6 +1415,7 @@ ro.boot.slot_suffix          u:object_r:exported_default_prop:s0 exact string
+ ro.boot.product.hardware.id  u:object_r:exported_default_prop:s0 exact string
+ 
+ ro.boringcrypto.hwrand u:object_r:exported_default_prop:s0 exact bool
++ro.bpf.kver_override        u:object_r:exported_default_prop:s0 exact string
+ 
+ # Update related props
+ ro.build.ab_update                                u:object_r:exported_default_prop:s0 exact string

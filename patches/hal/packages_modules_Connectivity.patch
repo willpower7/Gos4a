@@ -1,3 +1,45 @@
+diff --git a/bpf/headers/include/bpf/KernelUtils.h b/bpf/headers/include/bpf/KernelUtils.h
+index add20c5..2ccdeb4 100644
+--- a/bpf/headers/include/bpf/KernelUtils.h
++++ b/bpf/headers/include/bpf/KernelUtils.h
+@@ -21,6 +21,9 @@
+ #include <string.h>
+ #include <sys/personality.h>
+ #include <sys/utsname.h>
++#ifdef __ANDROID__
++#include <sys/system_properties.h>
++#endif
+ 
+ namespace android {
+ namespace bpf {
+@@ -28,12 +31,24 @@ namespace bpf {
+ #define KVER(a, b, c) (((a) << 24) + ((b) << 16) + (c))
+ 
+ static inline unsigned uncachedKernelVersion() {
+-    struct utsname buf;
+-    if (uname(&buf)) abort();
+-
+     unsigned kver_major = 0;
+     unsigned kver_minor = 0;
+     unsigned kver_sub = 0;
++
++#ifdef __ANDROID__
++    char kver_override[PROP_VALUE_MAX] = {};
++    if (__system_property_get("ro.bpf.kver_override", kver_override) > 0 &&
++        sscanf(kver_override, "%u.%u.%u", &kver_major, &kver_minor, &kver_sub) >= 2) {
++        return KVER(kver_major, kver_minor, kver_sub);
++    }
++    kver_major = 0;
++    kver_minor = 0;
++    kver_sub = 0;
++#endif
++
++    struct utsname buf;
++    if (uname(&buf)) abort();
++
+     if (sscanf(buf.release, "%u.%u.%u", &kver_major, &kver_minor, &kver_sub) < 2) abort();
+     return KVER(kver_major, kver_minor, kver_sub);
+ }
 diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
 index 7ba3247..8d17589 100644
 --- a/bpf/loader/NetBpfLoad.cpp
