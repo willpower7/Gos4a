@@ -1,0 +1,614 @@
+diff --git a/fs/proc/base.c b/fs/proc/base.c
+index 838045a49..e671b2dd0 100644
+--- a/fs/proc/base.c
++++ b/fs/proc/base.c
+@@ -2853,6 +2853,7 @@ LSM_DIR_OPS(smack);
+ 
+ static const struct pid_entry attr_dir_stuff[] = {
+ 	ATTR(NULL, "current",		0666),
++	ATTR(NULL, "grapheneos_flags",	0666),
+ 	ATTR(NULL, "prev",		0444),
+ 	ATTR(NULL, "exec",		0666),
+ 	ATTR(NULL, "fscreate",		0666),
+diff --git a/include/linux/lsm_audit.h b/include/linux/lsm_audit.h
+index 915330abf..52b3cdfb8 100644
+--- a/include/linux/lsm_audit.h
++++ b/include/linux/lsm_audit.h
+@@ -117,6 +117,9 @@ int ipv4_skb_to_auditdata(struct sk_buff *skb,
+ int ipv6_skb_to_auditdata(struct sk_buff *skb,
+ 		struct common_audit_data *ad, u8 *proto);
+ 
++void dump_common_audit_data(struct audit_buffer *ab,
++			    struct common_audit_data *a);
++
+ void common_lsm_audit(struct common_audit_data *a,
+ 	void (*pre_audit)(struct audit_buffer *, void *),
+ 	void (*post_audit)(struct audit_buffer *, void *));
+diff --git a/include/uapi/linux/audit.h b/include/uapi/linux/audit.h
+index 2b3ee1a7d..a97827d11 100644
+--- a/include/uapi/linux/audit.h
++++ b/include/uapi/linux/audit.h
+@@ -136,6 +136,7 @@
+ #define AUDIT_MAC_UNLBL_STCDEL	1417	/* NetLabel: del a static label */
+ #define AUDIT_MAC_CALIPSO_ADD	1418	/* NetLabel: add CALIPSO DOI entry */
+ #define AUDIT_MAC_CALIPSO_DEL	1419	/* NetLabel: del CALIPSO DOI entry */
++#define AUDIT_SELINUX_TSEC_FLAG_DENIAL	1499
+ 
+ #define AUDIT_FIRST_KERN_ANOM_MSG   1700
+ #define AUDIT_LAST_KERN_ANOM_MSG    1799
+diff --git a/security/lsm_audit.c b/security/lsm_audit.c
+index d6fea68d2..5c4ec63f4 100644
+--- a/security/lsm_audit.c
++++ b/security/lsm_audit.c
+@@ -208,8 +208,8 @@ static inline void print_ipv4_addr(struct audit_buffer *ab, __be32 addr,
+  * @a : common audit data
+  *
+  */
+-static void dump_common_audit_data(struct audit_buffer *ab,
+-				   struct common_audit_data *a)
++void dump_common_audit_data(struct audit_buffer *ab,
++			    struct common_audit_data *a)
+ {
+ 	char comm[sizeof(current->comm)];
+ 
+diff --git a/security/selinux/hooks.c b/security/selinux/hooks.c
+index 033239277..b92995b1b 100644
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -221,6 +221,59 @@ static inline u32 cred_sid(const struct cred *cred)
+ 	return tsec->sid;
+ }
+ 
++static inline u64 cred_tsec_flags(const struct cred *cred)
++{
++	const struct task_security_struct *tsec;
++
++	tsec = selinux_cred(cred);
++	return tsec->flags;
++}
++
++static int get_type_from_sid(u32 sid, u32 *out)
++{
++	return security_sid_to_context_type(&selinux_state, sid, out);
++}
++
++static void audit_log_tsec_flag_denial_inner(const char *prefix,
++					     struct common_audit_data *adp)
++{
++	kuid_t uid;
++	pid_t tgid;
++	pid_t top_tgid_with_same_uid;
++	struct task_struct *cur;
++	struct task_struct *parent;
++	struct audit_buffer *ab;
++
++	rcu_read_lock();
++	cur = current;
++	uid = __task_cred(cur)->uid;
++	tgid = task_tgid_nr(cur);
++	top_tgid_with_same_uid = tgid;
++	parent = rcu_dereference(cur->real_parent);
++	while (parent && parent != &init_task &&
++	       uid_eq(__task_cred(parent)->uid, uid)) {
++		top_tgid_with_same_uid = task_tgid_nr(parent);
++		parent = rcu_dereference(parent->real_parent);
++	}
++	rcu_read_unlock();
++
++	ab = audit_log_start(audit_context(), GFP_ATOMIC | __GFP_NOWARN,
++			     AUDIT_SELINUX_TSEC_FLAG_DENIAL);
++	if (ab == NULL)
++		return;
++
++	audit_log_format(ab, "%s: op denied, uid %u, pid %i, top_pid_with_same_uid %i,",
++			 prefix, __kuid_val(uid), tgid, top_tgid_with_same_uid);
++
++	if (adp)
++		dump_common_audit_data(ab, adp);
++
++	audit_log_end(ab);
++}
++
++#define audit_log_tsec_flag_denial(f, adp) \
++	audit_log_tsec_flag_denial_inner(#f, adp)
++
+ /*
+  * get the objective security ID of a task
+  */
+@@ -1720,6 +1773,64 @@ static int cred_has_capability(const struct cred *cred,
+ 	return rc;
+ }
+ 
++static int selinux_inode_check_tsec_flags(
++	struct selinux_state *s, const struct cred *cred,
++	struct inode_security_struct *isec, u32 perms,
++	struct common_audit_data *adp)
++{
++	int rc;
++	u32 inode_type;
++	u64 flags = cred_tsec_flags(cred);
++	u64 denied_flags = 0;
++	const char *flag_str = NULL;
++
++	if (perms & FILE__EXECMOD) {
++		if (flags & TSEC_FLAG_DENY_EXECMOD) {
++			audit_log_tsec_flag_denial(TSEC_FLAG_DENY_EXECMOD, adp);
++			return -EACCES;
++		}
++	}
++
++	if (perms & FILE__EXECUTE) {
++		if (!(flags & TSEC_ALL_DENY_EXECUTE_FLAGS))
++			return 0;
++
++		rc = get_type_from_sid(isec->sid, &inode_type);
++		if (rc) {
++			pr_warn("unknown type for sid %i, inode %lu\n",
++				isec->sid, isec->inode->i_ino);
++			return 0;
++		}
++		if (inode_type == 0)
++			return 0;
++
++#define DENY_FLAG(fl) do { denied_flags = fl; flag_str = #fl; } while (0)
++
++		if (inode_type == s->types.appdomain_tmpfs) {
++			DENY_FLAG(TSEC_FLAG_DENY_EXECUTE_APPDOMAIN_TMPFS);
++		} else if (inode_type == s->types.app_data_file) {
++			DENY_FLAG(TSEC_FLAG_DENY_EXECUTE_APP_DATA_FILE);
++		} else if (inode_type == s->types.ashmem_device) {
++			DENY_FLAG(TSEC_FLAG_DENY_EXECUTE_ASHMEM_DEVICE);
++		} else if (inode_type == s->types.ashmem_libcutils_device) {
++			DENY_FLAG(TSEC_FLAG_DENY_EXECUTE_ASHMEM_LIBCUTILS_DEVICE);
++		} else if (inode_type == s->types.privapp_data_file) {
++			DENY_FLAG(TSEC_FLAG_DENY_EXECUTE_PRIVAPP_DATA_FILE);
++		} else {
++			return 0;
++		}
++
++#undef DENY_FLAG
++
++		if (flags & denied_flags) {
++			audit_log_tsec_flag_denial_inner(flag_str, adp);
++			return -EACCES;
++		}
++	}
++
++	return 0;
++}
++
+ /* Check whether a task has a particular permission to an inode.
+    The 'adp' parameter is optional and allows other audit
+    data to be passed (e.g. the dentry). */
+@@ -1730,6 +1841,7 @@ static int inode_has_perm(const struct cred *cred,
+ {
+ 	struct inode_security_struct *isec;
+ 	u32 sid;
++	int rc;
+ 
+ 	validate_creds(cred);
+ 
+@@ -1739,8 +1851,13 @@ static int inode_has_perm(const struct cred *cred,
+ 	sid = cred_sid(cred);
+ 	isec = selinux_inode(inode);
+ 
+-	return avc_has_perm(&selinux_state,
+-			    sid, isec->sid, isec->sclass, perms, adp);
++	rc = avc_has_perm(&selinux_state,
++			  sid, isec->sid, isec->sclass, perms, adp);
++	if (!rc) {
++		rc = selinux_inode_check_tsec_flags(&selinux_state, cred,
++						    isec, perms, adp);
++	}
++	return rc;
+ }
+ 
+ /* Same as inode_has_perm, but pass explicit audit data containing
+@@ -2175,25 +2292,60 @@ static int selinux_binder_transfer_file(const struct cred *from,
+ 			    &ad);
+ }
+ 
++static bool is_crash_dump_sid(u32 sid)
++{
++	u32 type;
++
++	if (get_type_from_sid(sid, &type))
++		return false;
++
++	return type != 0 && type == selinux_state.types.crash_dump;
++}
++
+ static int selinux_ptrace_access_check(struct task_struct *child,
+ 				     unsigned int mode)
+ {
+-	u32 sid = current_sid();
++	const struct cred *cred = current_cred();
++	u32 sid = cred_sid(cred);
+ 	u32 csid = task_sid(child);
++	int rc;
+ 
+ 	if (mode & PTRACE_MODE_READ)
+ 		return avc_has_perm(&selinux_state,
+ 				    sid, csid, SECCLASS_FILE, FILE__READ, NULL);
+ 
+-	return avc_has_perm(&selinux_state,
+-			    sid, csid, SECCLASS_PROCESS, PROCESS__PTRACE, NULL);
++	rc = avc_has_perm(&selinux_state,
++			  sid, csid, SECCLASS_PROCESS, PROCESS__PTRACE, NULL);
++	if (!rc) {
++		if (cred_tsec_flags(cred) & TSEC_FLAG_DENY_PROCESS_PTRACE) {
++			if (!is_crash_dump_sid(sid)) {
++				audit_log_tsec_flag_denial(
++					TSEC_FLAG_DENY_PROCESS_PTRACE, NULL);
++				return -EPERM;
++			}
++		}
++	}
++	return rc;
+ }
+ 
+ static int selinux_ptrace_traceme(struct task_struct *parent)
+ {
+-	return avc_has_perm(&selinux_state,
+-			    task_sid(parent), current_sid(), SECCLASS_PROCESS,
+-			    PROCESS__PTRACE, NULL);
++	const struct cred *cred = current_cred();
++	u32 sid = cred_sid(cred);
++	int rc;
++
++	rc = avc_has_perm(&selinux_state,
++			  task_sid(parent), sid, SECCLASS_PROCESS,
++			  PROCESS__PTRACE, NULL);
++	if (!rc) {
++		if (cred_tsec_flags(cred) & TSEC_FLAG_DENY_PROCESS_PTRACE) {
++			audit_log_tsec_flag_denial_inner(
++				"TSEC_FLAG_DENY_PROCESS_PTRACE (ptrace_traceme)",
++				NULL);
++			return -EPERM;
++		}
++	}
++	return rc;
+ }
+ 
+ static int selinux_capget(struct task_struct *target, kernel_cap_t *effective,
+@@ -2440,6 +2592,22 @@ static int selinux_bprm_set_creds(struct linux_binprm *bprm)
+ 				  SECCLASS_FILE, FILE__EXECUTE_NO_TRANS, &ad);
+ 		if (rc)
+ 			return rc;
++
++		if (old_tsec->flags & TSEC_FLAG_DENY_EXECUTE_NO_TRANS_APP_DATA_FILE) {
++			u32 inode_context_type;
++
++			rc = get_type_from_sid(isec->sid, &inode_context_type);
++			if (rc)
++				return rc;
++
++			if (inode_context_type != 0 &&
++			    inode_context_type == selinux_state.types.app_data_file) {
++				audit_log_tsec_flag_denial(
++					TSEC_FLAG_DENY_EXECUTE_NO_TRANS_APP_DATA_FILE,
++					&ad);
++				return -EACCES;
++			}
++		}
+ 	} else {
+ 		/* Check permissions for the transition. */
+ 		rc = avc_has_perm(&selinux_state,
+@@ -3807,6 +3975,13 @@ static int file_map_prot_check(struct file *file, unsigned long prot, int shared
+ 		rc = avc_has_perm(&selinux_state,
+ 				  sid, sid, SECCLASS_PROCESS,
+ 				  PROCESS__EXECMEM, NULL);
++		if (!rc) {
++			if (cred_tsec_flags(cred) & TSEC_FLAG_DENY_EXECMEM) {
++				audit_log_tsec_flag_denial(
++					TSEC_FLAG_DENY_EXECMEM, NULL);
++				rc = -EACCES;
++			}
++		}
+ 		if (rc)
+ 			goto error;
+ 	}
+@@ -6103,7 +6278,9 @@ static int selinux_getprocattr(struct task_struct *p,
+ 			       char *name, char **value)
+ {
+ 	const struct task_security_struct *__tsec;
+-	u32 sid;
++	u32 sid = 0;
++	u64 flags = 0;
++	u32 context_type;
+ 	int error;
+ 	unsigned len;
+ 
+@@ -6120,9 +6297,10 @@ static int selinux_getprocattr(struct task_struct *p,
+ 
+ 	if (!strcmp(name, "current"))
+ 		sid = __tsec->sid;
+-	else if (!strcmp(name, "prev"))
++	else if (!strcmp(name, "prev")) {
+ 		sid = __tsec->osid;
+-	else if (!strcmp(name, "exec"))
++		flags = __tsec->flags;
++	} else if (!strcmp(name, "exec"))
+ 		sid = __tsec->exec_sid;
+ 	else if (!strcmp(name, "fscreate"))
+ 		sid = __tsec->create_sid;
+@@ -6130,12 +6308,39 @@ static int selinux_getprocattr(struct task_struct *p,
+ 		sid = __tsec->keycreate_sid;
+ 	else if (!strcmp(name, "sockcreate"))
+ 		sid = __tsec->sockcreate_sid;
++	else if (!strcmp(name, "grapheneos_flags"))
++		flags = __tsec->flags;
+ 	else {
+ 		error = -EINVAL;
+ 		goto bad;
+ 	}
+ 	rcu_read_unlock();
+ 
++	if (!strcmp(name, "prev") &&
++	    (flags & TSEC_FLAG_OVERRIDE_PREV_SELINUX_CTX_TO_INIT) &&
++	    sid != 0 &&
++	    get_type_from_sid(sid, &context_type) == 0 &&
++	    context_type != 0 &&
++	    context_type == selinux_state.types.zygote) {
++		char *res = kstrdup("u:r:init:s0", GFP_KERNEL);
++
++		if (!res)
++			return -ENOMEM;
++		*value = res;
++		return strlen(res) + 1;
++	}
++
++	if (!strcmp(name, "grapheneos_flags")) {
++		size_t buflen = 16 + 1;
++		char *buf = kzalloc(buflen, GFP_KERNEL);
++
++		if (!buf)
++			return -ENOMEM;
++		buflen = snprintf(buf, buflen, "%llx", flags);
++		*value = buf;
++		return (int)buflen;
++	}
++
+ 	if (!sid)
+ 		return 0;
+ 
+@@ -6176,7 +6381,7 @@ static int selinux_setprocattr(const char *name, void *value, size_t size)
+ 		error = avc_has_perm(&selinux_state,
+ 				     mysid, mysid, SECCLASS_PROCESS,
+ 				     PROCESS__SETSOCKCREATE, NULL);
+-	else if (!strcmp(name, "current"))
++	else if (!strcmp(name, "current") || !strcmp(name, "grapheneos_flags"))
+ 		error = avc_has_perm(&selinux_state,
+ 				     mysid, mysid, SECCLASS_PROCESS,
+ 				     PROCESS__SETCURRENT, NULL);
+@@ -6186,7 +6391,7 @@ static int selinux_setprocattr(const char *name, void *value, size_t size)
+ 		return error;
+ 
+ 	/* Obtain a SID for the context, if one was specified. */
+-	if (size && str[0] && str[0] != '\n') {
++	if (size && str[0] && str[0] != '\n' && strcmp(name, "grapheneos_flags")) {
+ 		if (str[size-1] == '\n') {
+ 			str[size-1] = 0;
+ 			size--;
+@@ -6278,6 +6483,50 @@ static int selinux_setprocattr(const char *name, void *value, size_t size)
+ 		}
+ 
+ 		tsec->sid = sid;
++	} else if (!strcmp(name, "grapheneos_flags")) {
++		u32 context_type;
++		u64 flags;
++		char kbuf[32];
++		size_t copy_len;
++
++		error = get_type_from_sid(mysid, &context_type);
++		if (error)
++			goto abort_change;
++
++		if (context_type == 0 ||
++		    (context_type != selinux_state.types.zygote &&
++		     context_type != selinux_state.types.zygote_next &&
++		     context_type != selinux_state.types.webview_zygote)) {
++			pr_err("grapheneos_flags: attempt to set from an unknown context, pid %i\n",
++			       current->pid);
++			error = -EPERM;
++			goto abort_change;
++		}
++
++		if (size == 0 || size >= sizeof(kbuf)) {
++			error = -EINVAL;
++			goto abort_change;
++		}
++
++		memcpy(kbuf, str, size);
++		kbuf[size] = '\0';
++		copy_len = strnlen(kbuf, size);
++		while (copy_len > 0 && kbuf[copy_len - 1] == '\n')
++			kbuf[--copy_len] = '\0';
++
++		if (copy_len == 0 || kstrtou64(kbuf, 16, &flags)) {
++			error = -EINVAL;
++			goto abort_change;
++		}
++
++		if ((flags & TSEC_ALL_FLAGS) != flags) {
++			pr_warn("grapheneos_flags: unknown flags %llu\n",
++				flags & ~TSEC_ALL_FLAGS);
++			error = -EINVAL;
++			goto abort_change;
++		}
++
++		tsec->flags = flags;
+ 	} else {
+ 		error = -EINVAL;
+ 		goto abort_change;
+diff --git a/security/selinux/include/objsec.h b/security/selinux/include/objsec.h
+index 930943dfd..c1d9fe840 100644
+--- a/security/selinux/include/objsec.h
++++ b/security/selinux/include/objsec.h
+@@ -39,8 +39,37 @@ struct task_security_struct {
+ 	u32 create_sid;		/* fscreate SID */
+ 	u32 keycreate_sid;	/* keycreate SID */
+ 	u32 sockcreate_sid;	/* fscreate SID */
++	u64 flags;
+ } __randomize_layout;
+ 
++#define TSEC_FLAG_DENY_EXECMEM (1ULL << 0)
++#define TSEC_FLAG_DENY_EXECMOD (1ULL << 1)
++#define TSEC_FLAG_DENY_EXECUTE_APPDOMAIN_TMPFS (1ULL << 2)
++#define TSEC_FLAG_DENY_EXECUTE_APP_DATA_FILE (1ULL << 3)
++#define TSEC_FLAG_DENY_EXECUTE_NO_TRANS_APP_DATA_FILE (1ULL << 4)
++#define TSEC_FLAG_DENY_EXECUTE_ASHMEM_DEVICE (1ULL << 5)
++#define TSEC_FLAG_DENY_EXECUTE_ASHMEM_LIBCUTILS_DEVICE (1ULL << 6)
++#define TSEC_FLAG_DENY_EXECUTE_PRIVAPP_DATA_FILE (1ULL << 7)
++#define TSEC_FLAG_DENY_PROCESS_PTRACE (1ULL << 8)
++#define TSEC_FLAG_OVERRIDE_PREV_SELINUX_CTX_TO_INIT (1ULL << 9)
++#define TSEC_FLAG_DISABLE_HARDENED_MALLOC (1ULL << 10)
++
++#define TSEC_ALL_DENY_EXECUTE_FLAGS (\
++	TSEC_FLAG_DENY_EXECUTE_APPDOMAIN_TMPFS | \
++	TSEC_FLAG_DENY_EXECUTE_APP_DATA_FILE | \
++	TSEC_FLAG_DENY_EXECUTE_NO_TRANS_APP_DATA_FILE | \
++	TSEC_FLAG_DENY_EXECUTE_ASHMEM_DEVICE | \
++	TSEC_FLAG_DENY_EXECUTE_ASHMEM_LIBCUTILS_DEVICE | \
++	TSEC_FLAG_DENY_EXECUTE_PRIVAPP_DATA_FILE)
++
++#define TSEC_ALL_FLAGS (\
++	TSEC_FLAG_DENY_EXECMEM | \
++	TSEC_FLAG_DENY_EXECMOD | \
++	TSEC_ALL_DENY_EXECUTE_FLAGS | \
++	TSEC_FLAG_DENY_PROCESS_PTRACE | \
++	TSEC_FLAG_OVERRIDE_PREV_SELINUX_CTX_TO_INIT | \
++	TSEC_FLAG_DISABLE_HARDENED_MALLOC)
++
+ enum label_initialized {
+ 	LABEL_INVALID,		/* invalid or not initialized */
+ 	LABEL_INITIALIZED,	/* initialized */
+diff --git a/security/selinux/include/security.h b/security/selinux/include/security.h
+index 9252e83f0..cc18ffa1d 100644
+--- a/security/selinux/include/security.h
++++ b/security/selinux/include/security.h
+@@ -97,6 +97,18 @@ extern const char *selinux_policycap_names[__POLICYDB_CAPABILITY_MAX];
+ struct selinux_avc;
+ struct selinux_ss;
+ 
++struct context_types {
++	u32 app_data_file;
++	u32 appdomain_tmpfs;
++	u32 ashmem_device;
++	u32 ashmem_libcutils_device;
++	u32 crash_dump;
++	u32 privapp_data_file;
++	u32 webview_zygote;
++	u32 zygote;
++	u32 zygote_next;
++};
++
+ struct selinux_state {
+ #ifdef CONFIG_SECURITY_SELINUX_DISABLE
+ 	bool disabled;
+@@ -110,6 +122,8 @@ struct selinux_state {
+ 	bool android_netlink_route;
+ 	bool android_netlink_getneigh;
+ 
++	struct context_types types;
++
+ 	struct selinux_avc *avc;
+ 	struct selinux_ss *ss;
+ } __randomize_layout;
+@@ -298,6 +312,8 @@ int security_member_sid(struct selinux_state *state, u32 ssid, u32 tsid,
+ int security_change_sid(struct selinux_state *state, u32 ssid, u32 tsid,
+ 			u16 tclass, u32 *out_sid);
+ 
++int security_sid_to_context_type(struct selinux_state *state, u32 sid, u32 *out);
++
+ int security_sid_to_context(struct selinux_state *state, u32 sid,
+ 			    char **scontext, u32 *scontext_len);
+ 
+diff --git a/security/selinux/ss/services.c b/security/selinux/ss/services.c
+index 73be3a471..7ac357c9a 100644
+--- a/security/selinux/ss/services.c
++++ b/security/selinux/ss/services.c
+@@ -1351,6 +1351,30 @@ static int security_sid_to_context_core(struct selinux_state *state,
+ 
+ }
+ 
++int security_sid_to_context_type(struct selinux_state *state, u32 sid, u32 *out)
++{
++	struct sidtab *sidtab;
++	struct context *context;
++	int rc = 0;
++
++	if (!selinux_initialized(state))
++		return -EINVAL;
++
++	read_lock(&state->ss->policy_rwlock);
++	sidtab = state->ss->sidtab;
++	context = sidtab_search(sidtab, sid);
++	if (!context) {
++		pr_err("SELinux: %s:  unrecognized SID %d\n", __func__, sid);
++		rc = -EINVAL;
++		goto out_unlock;
++	}
++	*out = context->type;
++
++out_unlock:
++	read_unlock(&state->ss->policy_rwlock);
++	return rc;
++}
++
+ /**
+  * security_sid_to_context - Obtain a context for a given SID.
+  * @sid: security identifier, SID
+@@ -2118,6 +2142,36 @@ static void security_load_policycaps(struct selinux_state *state)
+ 	selinux_nlmsg_init();
+ }
+ 
++static void resolve_context_type(struct policydb *p, const char *name,
++				 u32 *out_type)
++{
++	struct type_datum *typdatum = hashtab_search(p->p_types.table, name);
++
++	if (!typdatum || typdatum->attribute) {
++		pr_warn("SELinux: missing type_datum for %s\n", name);
++		*out_type = 0;
++		return;
++	}
++	*out_type = typdatum->value;
++}
++
++static void security_load_context_types(struct selinux_state *state,
++					struct policydb *p)
++{
++	memset(&state->types, 0, sizeof(state->types));
++	resolve_context_type(p, "app_data_file", &state->types.app_data_file);
++	resolve_context_type(p, "appdomain_tmpfs", &state->types.appdomain_tmpfs);
++	resolve_context_type(p, "ashmem_device", &state->types.ashmem_device);
++	resolve_context_type(p, "ashmem_libcutils_device",
++			     &state->types.ashmem_libcutils_device);
++	resolve_context_type(p, "crash_dump", &state->types.crash_dump);
++	resolve_context_type(p, "privapp_data_file",
++			     &state->types.privapp_data_file);
++	resolve_context_type(p, "webview_zygote", &state->types.webview_zygote);
++	resolve_context_type(p, "zygote", &state->types.zygote);
++	resolve_context_type(p, "zygote_next", &state->types.zygote_next);
++}
++
+ static int security_preserve_bools(struct selinux_state *state,
+ 				   struct policydb *newpolicydb);
+ 
+@@ -2184,6 +2238,7 @@ int security_load_policy(struct selinux_state *state, void *data, size_t len)
+ 
+ 		state->ss->sidtab = newsidtab;
+ 		security_load_policycaps(state);
++		security_load_context_types(state, policydb);
+ 		selinux_mark_initialized(state);
+ 		seqno = ++state->ss->latest_granting;
+ 		selinux_complete_init();
+@@ -2256,6 +2311,7 @@ int security_load_policy(struct selinux_state *state, void *data, size_t len)
+ 	memcpy(policydb, newpolicydb, sizeof(*policydb));
+ 	state->ss->sidtab = newsidtab;
+ 	security_load_policycaps(state);
++	security_load_context_types(state, policydb);
+ 	oldmapping = state->ss->map.mapping;
+ 	state->ss->map.mapping = newmap.mapping;
+ 	state->ss->map.size = newmap.size;

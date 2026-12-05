@@ -39,5 +39,10 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     vendor_firmware_mnt_mountpoint
 
+# Qualcomm IMS shared library needed by org.codeaurora.ims
+PRODUCT_PACKAGES += \
+    ims-ext-common \
+    ims_ext_common.xml
+
 # Vendor properties
 TARGET_VENDOR_PROP := device/google/sunfish/vendor.prop

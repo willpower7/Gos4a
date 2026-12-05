@@ -32,3 +32,4 @@ apply_patch "vendor/qcom/opensource/data-ipa-cfg-mgr-legacy-um" "vendor_qcom_ope
 apply_patch "packages/modules/Connectivity" "packages_modules_Connectivity.patch"
 apply_patch "system/bpf" "system_bpf.patch"
 apply_patch "system/sepolicy" "system_sepolicy.patch"
+apply_patch "frameworks/base" "frameworks_base.patch"

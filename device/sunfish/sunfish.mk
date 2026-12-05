@@ -30,7 +30,9 @@ PRODUCT_PACKAGES += \
     CarrierConfig2 \
     GosTelephonyProviderOverlay \
     GosTelephonyOverlay \
-    restrict-pixel-health-association
+    restrict-pixel-health-association \
+    TrichromeWebViewDualArch \
+    TrichromeChromeDualArch
 
 PRODUCT_PRODUCT_PROPERTIES += \
     persist.vendor.intelligence=off

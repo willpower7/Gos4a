@@ -1,0 +1,5 @@
+# Qualcomm qseecomd (tee) allocates ION buffers for Keymaster/Gatekeeper/TEE.
+allow tee ion_device:chr_file r_file_perms;
+
+# mediaswcodec reads kgsl gpu_model under sysfs_msm_subsys.
+allow mediaswcodec sysfs_msm_subsys:file r_file_perms;

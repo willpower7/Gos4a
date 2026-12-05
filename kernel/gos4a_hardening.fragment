@@ -19,5 +19,8 @@ CONFIG_DEBUG_LIST=y
 CONFIG_SECURITY_YAMA=y
 CONFIG_SECURITY_DMESG_RESTRICT=y
 CONFIG_BPF_UNPRIV_DEFAULT_OFF=y
+# 48-bit user virtual address space required by GrapheneOS hardened_malloc
+# CONFIG_ARM64_VA_BITS_39 is not set
+CONFIG_ARM64_VA_BITS_48=y
 # Note: CONFIG_USER_NS already defaults to n in msm-4.14
 # Note: CONFIG_FORTIFY_SOURCE in 4.14 depends on !CC_IS_CLANG, so omitted for Clang builds

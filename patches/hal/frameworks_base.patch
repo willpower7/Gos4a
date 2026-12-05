@@ -1,0 +1,16 @@
+diff --git a/services/core/java/com/android/server/pm/parsing/library/AndroidHidlUpdater.java b/services/core/java/com/android/server/pm/parsing/library/AndroidHidlUpdater.java
+index f4e187f57..b5eeaa596 100644
+--- a/services/core/java/com/android/server/pm/parsing/library/AndroidHidlUpdater.java
++++ b/services/core/java/com/android/server/pm/parsing/library/AndroidHidlUpdater.java
+@@ -37,8 +37,9 @@ public class AndroidHidlUpdater extends PackageSharedLibraryUpdater {
+     @Override
+     public void updatePackage(ParsedPackage parsedPackage, boolean isSystemApp,
+             boolean isUpdatedSystemApp) {
+-        // This was the default <= P and is maintained for backwards compatibility.
+-        boolean isLegacy = parsedPackage.getTargetSdkVersion() <= Build.VERSION_CODES.P;
++        // This was the default <= P and is maintained for backwards compatibility,
++        // extended to T for legacy Pixel 4a Qualcomm HIDL system apps on Android 17.
++        boolean isLegacy = parsedPackage.getTargetSdkVersion() <= Build.VERSION_CODES.TIRAMISU;
+         // Only system apps use these libraries
+ 
+         if (isLegacy && (isSystemApp || isUpdatedSystemApp)) {

@@ -33,6 +33,16 @@ MAKE_ARGS=(
 
 mkdir -p "$KOUT" "$PREBUILT_OUT"
 
+for patch in "$REPO_ROOT/kernel/patches/grapheneos"/*.patch; do
+  [[ -e "$patch" ]] || continue
+  if git -C "$KSRC" apply --reverse --check "$patch" >/dev/null 2>&1; then
+    echo "==> Kernel patch already applied: $(basename "$patch")"
+  else
+    git -C "$KSRC" apply "$patch"
+    echo "==> Applied kernel patch: $(basename "$patch")"
+  fi
+done
+
 echo "==> Generating sunfish_defconfig"
 make "${MAKE_ARGS[@]}" sunfish_defconfig
 
