@@ -1,6 +1,7 @@
 # Build trees, artifacts, and extracted vendor blobs
 aosp/
 out/
+out-flash/
 kernel-build/
 downloads/
 vendor-blobs/

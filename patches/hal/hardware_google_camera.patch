@@ -1,0 +1,23 @@
+diff --git a/Android.bp b/Android.bp
+index 57e147b..c199173 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -1,3 +1,6 @@
++soong_namespace {
++}
++
+ package {
+     // See: http://go/android-license-faq
+     default_applicable_licenses: ["Android-Apache-2.0"],
+diff --git a/devices/EmulatedCamera/Android.bp b/devices/EmulatedCamera/Android.bp
+index c199173..837ea41 100644
+--- a/devices/EmulatedCamera/Android.bp
++++ b/devices/EmulatedCamera/Android.bp
+@@ -1,4 +1,7 @@
+ soong_namespace {
++    imports: [
++        "hardware/google/camera",
++    ],
+ }
+ 
+ package {

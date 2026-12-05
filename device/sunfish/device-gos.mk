@@ -35,9 +35,9 @@ $(call soong_config_set_bool,libion,legacy_impl,true)
 PRODUCT_PACKAGES += \
     libwifi-hal-ctrl:64
 
-# Vendor mountpoint for modem partition
-PRODUCT_COPY_FILES += \
-    device/google/sunfish/firmware_mnt/.keep:$(TARGET_COPY_OUT_VENDOR)/firmware_mnt/.keep
+# Vendor mountpoint for modem partition (via Soong install_symlink to avoid fsgen firmware* prefix bug)
+PRODUCT_PACKAGES += \
+    vendor_firmware_mnt_mountpoint
 
 # Vendor properties
 TARGET_VENDOR_PROP := device/google/sunfish/vendor.prop

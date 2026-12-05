@@ -22,4 +22,11 @@ BOARD_VENDOR_SEPOLICY_DIRS += device/google/sunfish/sepolicy-gos/vendor
 BUILD_BROKEN_DUP_RULES := true
 BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true
 
--include vendor/google/sunfish/BoardConfigVendor.mk
+# Point wpa_supplicant/hostapd (root Soong namespace) at legacy qcwcn lib
+BOARD_WPA_SUPPLICANT_PRIVATE_LIB := //hardware/qcom/wlan/legacy:lib_driver_cmd_qcwcn
+BOARD_HOSTAPD_PRIVATE_LIB := //hardware/qcom/wlan/legacy:lib_driver_cmd_qcwcn
+
+# Skip vendor/google/sunfish/BoardConfigVendor.mk: it only appends 11 static EOL S2 firmware
+# partitions (abl, aop, devcfg, hyp, keymaster, modem, qupfw, tz, uefisecapp, xbl, xbl_config)
+# whose Make add-radio-file-sha1-checked rules are ignored by Android 17 Soong android_device.
+# S2 bootloader/radio firmware is flashed once via fastboot.

@@ -17,6 +17,7 @@
   <project path="tools/extract-utils" name="android_tools_extract-utils" remote="lineage" clone-depth="1" />
 
   <!-- Qualcomm SM8150 / SM7150 HALs for sunfish -->
+  <project path="external/json-c" name="android_external_json-c" remote="lineage" clone-depth="1" />
   <project path="hardware/qcom-caf/bootctrl" name="android_hardware_qcom_bootctrl" remote="lineage" revision="refs/heads/lineage-24.0-caf" clone-depth="1" />
   <project path="hardware/qcom-caf/common" name="android_hardware_qcom-caf_common" remote="lineage" clone-depth="1" />
   <project path="hardware/qcom/sm8150/display" name="android_hardware_qcom_sm8150_display" remote="lineage" clone-depth="1" />

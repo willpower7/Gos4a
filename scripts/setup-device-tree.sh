@@ -44,4 +44,9 @@ sed -i 's|\$(call inherit-product, \$(SRC_TARGET_DIR)/product/virtual_ab_ota_ret
 # Remove blocked Android.mk mountpoint package (replaced in device-gos.mk)
 sed -i '/vendor_firmware_mnt_mountpoint/d' "$TARGET_DIR/device.mk"
 
+# Remove Lineage-only xtra_control_prop sepolicy rules
+sed -i '/xtra_control_prop/d' \
+  "$TARGET_DIR/sepolicy/vendor/qcom/common/hal_gnss_qti.te" \
+  "$TARGET_DIR/sepolicy/vendor/qcom/common/location.te"
+
 echo "setup-device-tree: applied GrapheneOS 17 adaptation to $TARGET_DIR"

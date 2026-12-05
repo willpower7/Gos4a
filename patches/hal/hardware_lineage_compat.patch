@@ -1,8 +1,34 @@
 diff --git a/Android.bp b/Android.bp
-index 036cbec..5dcfada 100644
+index 036cbec..a34f2b3 100644
 --- a/Android.bp
 +++ b/Android.bp
-@@ -879,55 +879,6 @@ cc_prebuilt_library_shared {
+@@ -343,25 +343,6 @@ cc_library {
+     system_ext_specific: true,
+ }
+ 
+-cc_library {
+-    name: "libgui_shim_vendor",
+-    defaults: ["libgui_shim_defaults"],
+-    shared_libs: ["libgui_vendor"],
+-    vendor: true,
+-}
+-
+-cc_library_shared {
+-    name: "libgui_buffer_shim_vendor",
+-    defaults: ["libgui_shim_defaults"],
+-    srcs: ["libgui/BufferItemConsumer.cpp"],
+-    shared_libs: [
+-        "libgui_vendor",
+-        "libutils",
+-    ],
+-    compile_multilib: "64",
+-    vendor: true,
+-}
+-
+ cc_prebuilt_library_shared {
+     name: "libhidlbase-v32",
+     system_ext_specific: true,
+@@ -879,55 +860,6 @@ cc_prebuilt_library_shared {
      compile_multilib: "both",
  }
  
@@ -58,3 +84,15 @@ index 036cbec..5dcfada 100644
  cc_prebuilt_library_shared {
      name: "libprotobuf-cpp-lite-21.12",
      system_ext_specific: true,
+@@ -943,10 +875,7 @@ cc_prebuilt_library_shared {
+             srcs: ["libprotobuf/arm/libprotobuf-cpp-lite-21.12.so"],
+         },
+         android_arm64: {
+-            srcs: select(soong_config_variable("lineageVarsPlugin", "TARGET_MAX_PAGE_SIZE_SUPPORTED"), {
+-                "16384": ["libprotobuf/arm64_16k/libprotobuf-cpp-lite-21.12.so"],
+-                default: ["libprotobuf/arm64/libprotobuf-cpp-lite-21.12.so"],
+-            }),
++            srcs: ["libprotobuf/arm64/libprotobuf-cpp-lite-21.12.so"],
+         },
+     },
+ }

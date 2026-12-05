@@ -26,3 +26,6 @@ apply_patch "vendor/qcom/opensource/commonsys-intf/display" "vendor_qcom_opensou
 apply_patch "hardware/qcom/sm8150/display" "hardware_qcom_sm8150_display.patch"
 apply_patch "hardware/lineage/compat" "hardware_lineage_compat.patch"
 apply_patch "hardware/qcom-caf/common" "hardware_qcom-caf_common.patch"
+apply_patch "hardware/qcom/wlan" "hardware_qcom_wlan.patch"
+apply_patch "hardware/google/camera" "hardware_google_camera.patch"
+apply_patch "vendor/qcom/opensource/data-ipa-cfg-mgr-legacy-um" "vendor_qcom_opensource_data-ipa-cfg-mgr-legacy-um.patch"

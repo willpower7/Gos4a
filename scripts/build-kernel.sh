@@ -60,6 +60,22 @@ if [[ -d "$KSRC/techpack/audio/include/uapi" ]]; then
   cp -r --update=none "$KSRC/techpack/audio/include/uapi/"* "$PREBUILT_OUT/kernel-headers/include/"
 fi
 find "$PREBUILT_OUT/kernel-headers" \( -name '..install.cmd' -o -name '.install' -o -name 'Android.mk' -o -name 'Android.bp' \) -delete
+rm -rf \
+  "$PREBUILT_OUT/kernel-headers/include/asm" \
+  "$PREBUILT_OUT/kernel-headers/include/asm-generic"
+# Remove generic UAPI headers already provided by bionic (except QCOM-extended ones)
+BIONIC_UAPI="$REPO_ROOT/aosp/bionic/libc/kernel/uapi"
+KH_INC="$PREBUILT_OUT/kernel-headers/include"
+while IFS= read -r -d '' hdr; do
+  rel="${hdr#"$KH_INC/"}"
+  case "$rel" in
+    drm/drm_fourcc.h|drm/msm_drm.h|linux/v4l2-controls.h|linux/videodev2.h) continue ;;
+  esac
+  if [[ -e "$BIONIC_UAPI/$rel" ]]; then
+    rm -f "$hdr"
+  fi
+done < <(find "$KH_INC" -type f -name '*.h' -print0)
+sed -i 's|#include "drm\.h"|#include <drm/drm.h>|g' "$KH_INC"/drm/*.h
 
 cat > "$PREBUILT_OUT/Android.bp" <<'EOF'
 cc_library_headers {
