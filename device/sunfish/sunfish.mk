@@ -39,6 +39,7 @@ PRODUCT_PRODUCT_PROPERTIES += \
 
 PRODUCT_COPY_FILES += \
     vendor/adevtool/config/mk/google_devices/common/init.pixel.grapheneos.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.pixel.grapheneos.rc \
+    device/google/sunfish/init.sunfish.grapheneos.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.sunfish.grapheneos.rc \
     device/google/sunfish-kernel/Image.lz4:kernel
 
 BOOT_SECURITY_PATCH := $(PLATFORM_SECURITY_PATCH)

@@ -15,4 +15,9 @@
     </string-array>
 
     <bool name="config_enableWifiDisplay">true</bool>
+
+    <!-- GrapheneOS 17 Pixel parity settings -->
+    <bool name="config_usbPortSecuritySupported">true</bool>
+    <integer name="setting_default_display_color_mode">0</integer>
+    <string name="config_systemTelephonyPackage" translatable="false">org.codeaurora.ims</string>
 </resources>

@@ -1,0 +1,1 @@
+genfscon sysfs /devices/platform/soc/a600000.ssusb/data_path_enable u:object_r:sysfs_usb_port_security:s0

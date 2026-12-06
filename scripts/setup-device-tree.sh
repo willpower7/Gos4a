@@ -25,6 +25,8 @@ cp -f "$SRC_OVERLAY/sunfish.mk" "$TARGET_DIR/sunfish.mk"
 cp -f "$SRC_OVERLAY/AndroidProducts.mk" "$TARGET_DIR/AndroidProducts.mk"
 cp -f "$SRC_OVERLAY/BoardConfigGos.mk" "$TARGET_DIR/BoardConfigGos.mk"
 cp -f "$SRC_OVERLAY/device-gos.mk" "$TARGET_DIR/device-gos.mk"
+cp -f "$SRC_OVERLAY/init.sunfish.grapheneos.rc" "$TARGET_DIR/init.sunfish.grapheneos.rc"
+cp -f "$SRC_OVERLAY/gps.conf" "$TARGET_DIR/gps.conf"
 cp -f "$SRC_OVERLAY/sepolicy/sunfish-sepolicy.mk" "$TARGET_DIR/sepolicy/sunfish-sepolicy.mk"
 cp -f "$SRC_OVERLAY/proprietary-files-gos.txt" "$TARGET_DIR/sunfish/proprietary-files.txt"
 

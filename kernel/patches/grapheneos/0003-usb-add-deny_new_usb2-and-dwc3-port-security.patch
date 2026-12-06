@@ -1,0 +1,205 @@
+diff --git a/drivers/usb/core/hub.c b/drivers/usb/core/hub.c
+index 6b2bd6af0..250c3d85c 100644
+--- a/drivers/usb/core/hub.c
++++ b/drivers/usb/core/hub.c
+@@ -107,6 +107,8 @@ MODULE_PARM_DESC(use_both_schemes,
+ 		"try the other device initialization scheme if the "
+ 		"first one fails");
+ 
++int deny_new_usb __read_mostly = 0;
++
+ /* Mutual exclusion for EHCI CF initialization.  This interferes with
+  * port reset on some companion controllers.
+  */
+@@ -4972,6 +4974,13 @@ static void hub_port_connect(struct usb_hub *hub, int port1, u16 portstatus,
+ 			goto done;
+ 		return;
+ 	}
++
++	if (deny_new_usb) {
++		dev_err(&port_dev->dev, "denied new USB device (deny_new_usb2=1)\n");
++		status = -ENODEV;
++		goto done;
++	}
++
+ 	if (hub_is_superspeed(hub->hdev))
+ 		unit_load = 150;
+ 	else
+diff --git a/drivers/usb/dwc3/dwc3-msm.c b/drivers/usb/dwc3/dwc3-msm.c
+index e1794254e..817f6be72 100644
+--- a/drivers/usb/dwc3/dwc3-msm.c
++++ b/drivers/usb/dwc3/dwc3-msm.c
+@@ -315,6 +315,7 @@ struct dwc3_msm {
+ 	bool			hc_died;
+ 
+ 	struct extcon_nb	*extcon;
++	int			extcon_cnt;
+ 	int			ext_idx;
+ 	struct notifier_block	host_nb;
+ 
+@@ -346,6 +347,7 @@ struct dwc3_msm {
+ 	struct property *num_gsi_eps;
+ 	bool			dual_port;
+ 	bool usb_data_enabled;
++	int data_path_mode;
+ };
+ 
+ #define USB_HSPHY_3P3_VOL_MIN		3050000 /* uV */
+@@ -3470,6 +3472,9 @@ static int dwc3_msm_id_notifier(struct notifier_block *nb,
+ 	dbg_event(0xFF, "id_state", mdwc->id_state);
+ 	queue_work(mdwc->dwc3_wq, &mdwc->resume_work);
+ 
++	if (!event && mdwc->data_path_mode < 0)
++		mdwc->usb_data_enabled = false;
++
+ 	return NOTIFY_DONE;
+ }
+ 
+@@ -3542,6 +3547,9 @@ static int dwc3_msm_vbus_notifier(struct notifier_block *nb,
+ 	if ((dwc->dr_mode == USB_DR_MODE_OTG) && !mdwc->in_restart)
+ 		queue_work(mdwc->dwc3_wq, &mdwc->resume_work);
+ 
++	if (!event && mdwc->data_path_mode < 0)
++		mdwc->usb_data_enabled = false;
++
+ 	return NOTIFY_DONE;
+ }
+ 
+@@ -3562,6 +3570,7 @@ static int dwc3_msm_extcon_register(struct dwc3_msm *mdwc)
+ 					sizeof(*mdwc->extcon), GFP_KERNEL);
+ 	if (!mdwc->extcon)
+ 		return -ENOMEM;
++	mdwc->extcon_cnt = extcon_cnt;
+ 
+ 	for (idx = 0; idx < extcon_cnt; idx++) {
+ 		edev = extcon_get_edev_by_phandle(mdwc->dev, idx);
+@@ -3918,6 +3927,59 @@ static ssize_t usb_data_enabled_store(struct device *dev,
+ }
+ static DEVICE_ATTR_RW(usb_data_enabled);
+ 
++static ssize_t data_path_enable_show(struct device *dev,
++				     struct device_attribute *attr, char *buf)
++{
++	struct dwc3_msm *mdwc = dev_get_drvdata(dev);
++
++	return scnprintf(buf, PAGE_SIZE, "%d\n", mdwc->data_path_mode);
++}
++
++static ssize_t data_path_enable_store(struct device *dev,
++				      struct device_attribute *attr,
++				      const char *buf, size_t count)
++{
++	struct dwc3_msm *mdwc = dev_get_drvdata(dev);
++	int val, idx;
++
++	if (kstrtoint(buf, 10, &val))
++		return -EINVAL;
++
++	if (val < -1 || val > 1)
++		return -EINVAL;
++
++	mdwc->data_path_mode = val;
++
++	if (val == 0) {
++		mdwc->usb_data_enabled = false;
++		mdwc->vbus_active = false;
++		mdwc->id_state = DWC3_ID_FLOAT;
++		dwc3_ext_event_notify(mdwc);
++	} else if (val == -1) {
++		if (!mdwc->vbus_active && mdwc->id_state == DWC3_ID_FLOAT)
++			mdwc->usb_data_enabled = false;
++	} else {
++		mdwc->usb_data_enabled = true;
++		if (mdwc->extcon) {
++			for (idx = 0; idx < mdwc->extcon_cnt; idx++) {
++				struct extcon_dev *edev = mdwc->extcon[idx].edev;
++
++				if (IS_ERR_OR_NULL(edev))
++					continue;
++				if (extcon_get_state(edev, EXTCON_USB) > 0)
++					dwc3_msm_vbus_notifier(&mdwc->extcon[idx].vbus_nb,
++							       true, edev);
++				else if (extcon_get_state(edev, EXTCON_USB_HOST) > 0)
++					dwc3_msm_id_notifier(&mdwc->extcon[idx].id_nb,
++							     true, edev);
++			}
++		}
++	}
++
++	return count;
++}
++static DEVICE_ATTR_RW(data_path_enable);
++
+ static int dwc3_msm_populate_gsi_params(struct dwc3_msm *mdwc)
+ {
+ 	struct device_node *node = mdwc->dev->of_node;
+@@ -4319,6 +4381,7 @@ static int dwc3_msm_probe(struct platform_device *pdev)
+ 
+ 	/* set the initial value */
+ 	mdwc->usb_data_enabled = true;
++	mdwc->data_path_mode = 1;
+ 
+ 	if (of_property_read_bool(node, "extcon")) {
+ 		ret = dwc3_msm_extcon_register(mdwc);
+@@ -4385,6 +4448,7 @@ static int dwc3_msm_probe(struct platform_device *pdev)
+ 	device_create_file(&pdev->dev, &dev_attr_bus_vote);
+ 	device_create_file(&pdev->dev, &dev_attr_auto_vbus_src_sel_threshold);
+ 	device_create_file(&pdev->dev, &dev_attr_usb_data_enabled);
++	device_create_file(&pdev->dev, &dev_attr_data_path_enable);
+ 
+ 	return 0;
+ 
+@@ -4428,7 +4492,8 @@ static int dwc3_msm_remove(struct platform_device *pdev)
+ 	}
+ 
+ 	device_remove_file(&pdev->dev, &dev_attr_auto_vbus_src_sel_threshold);
+-	device_create_file(&pdev->dev, &dev_attr_usb_data_enabled);
++	device_remove_file(&pdev->dev, &dev_attr_usb_data_enabled);
++	device_remove_file(&pdev->dev, &dev_attr_data_path_enable);
+ 
+ 	if (mdwc->usb_psy)
+ 		power_supply_put(mdwc->usb_psy);
+diff --git a/include/linux/usb.h b/include/linux/usb.h
+index 182cad552..0386d2c63 100644
+--- a/include/linux/usb.h
++++ b/include/linux/usb.h
+@@ -1306,6 +1306,7 @@ extern void usb_deregister_dev(struct usb_interface *intf,
+ 			       struct usb_class_driver *class_driver);
+ 
+ extern int usb_disabled(void);
++extern int deny_new_usb;
+ 
+ /* ----------------------------------------------------------------------- */
+ 
+diff --git a/kernel/sysctl.c b/kernel/sysctl.c
+index 0871c1c14..bc18aa35f 100644
+--- a/kernel/sysctl.c
++++ b/kernel/sysctl.c
+@@ -114,6 +114,9 @@ extern unsigned int sysctl_nr_open_min, sysctl_nr_open_max;
+ #ifndef CONFIG_MMU
+ extern int sysctl_nr_trim_pages;
+ #endif
++#ifdef CONFIG_USB
++extern int deny_new_usb;
++#endif
+ 
+ /* Constants used for minimum and  maximum */
+ #ifdef CONFIG_LOCKUP_DETECTOR
+@@ -1123,6 +1126,17 @@ static struct ctl_table kern_table[] = {
+ 		.mode		= 0444,
+ 		.proc_handler	= proc_dointvec,
+ 	},
++#ifdef CONFIG_USB
++	{
++		.procname	= "deny_new_usb2",
++		.data		= &deny_new_usb,
++		.maxlen		= sizeof(int),
++		.mode		= 0644,
++		.proc_handler	= proc_dointvec_minmax_sysadmin,
++		.extra1		= &zero,
++		.extra2		= &one,
++	},
++#endif
+ #if defined(CONFIG_LOCKUP_DETECTOR)
+ 	{
+ 		.procname       = "watchdog",
