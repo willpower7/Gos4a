@@ -37,9 +37,10 @@ cp -r "$SRC_OVERLAY/firmware_mnt" "$TARGET_DIR/firmware_mnt"
 sed -i 's|include device/google/sunfish/BoardConfigLineage\.mk|include device/google/sunfish/BoardConfigGos.mk|g' \
   "$TARGET_DIR/BoardConfig-common.mk"
 
-# Update removed virtual_ab_ota_retrofit.mk path for Android 17
-sed -i 's|\$(call inherit-product, \$(SRC_TARGET_DIR)/product/virtual_ab_ota_retrofit\.mk)|$(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota.mk)\n$(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota/compression_retrofit.mk)|g' \
-  "$TARGET_DIR/device.mk"
+# Disable Virtual A/B on sunfish: Android 17 libsnapshot removed legacy dm-snapshot
+# and requires dm-user/ublk (unavailable on msm-4.14). sunfish's 9.3 GiB super
+# partition (4.6 GiB per-slot group) natively supports standard A/B Dynamic Partitions.
+sed -i '/virtual_ab_ota/d' "$TARGET_DIR/device.mk"
 
 # Remove blocked Android.mk mountpoint package (replaced in device-gos.mk)
 sed -i '/vendor_firmware_mnt_mountpoint/d' "$TARGET_DIR/device.mk"

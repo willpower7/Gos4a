@@ -44,5 +44,9 @@ PRODUCT_PACKAGES += \
     ims-ext-common \
     ims_ext_common.xml
 
+# First-stage filesystem check for /metadata (previously pulled in by Virtual A/B)
+PRODUCT_PACKAGES += \
+    e2fsck_ramdisk
+
 # Vendor properties
 TARGET_VENDOR_PROP := device/google/sunfish/vendor.prop
