@@ -21,9 +21,10 @@ for inc in "$RELEASE_DIR"/sunfish-incremental-*-"$BUILD_NUMBER".zip; do
 done
 for ch in stable beta alpha testing; do
   cp -f "$RELEASE_DIR/sunfish-$ch" "$OTA_DIR/sunfish-$ch"
+  sed "s/ $ch$/ $ch-security-preview/" "$RELEASE_DIR/sunfish-$ch" > "$OTA_DIR/sunfish-$ch-security-preview"
 done
 
-(cd "$OTA_DIR" && sha256sum *.zip sunfish-stable sunfish-beta sunfish-alpha sunfish-testing > SHA256SUMS)
+(cd "$OTA_DIR" && sha256sum *.zip sunfish-stable sunfish-beta sunfish-alpha sunfish-testing sunfish-*-security-preview > SHA256SUMS)
 
 echo "==> Staged OTA feed in $OTA_DIR:"
 ls -lh "$OTA_DIR"
@@ -32,4 +33,4 @@ echo "Channel metadata (sunfish-stable):"
 cat "$OTA_DIR/sunfish-stable"
 echo
 echo "To serve over Tailscale HTTPS:"
-echo "  tailscale serve --bg --https=443 \"$OTA_DIR\""
+echo "  sudo tailscale serve --bg --https=443 \"$OTA_DIR\""
