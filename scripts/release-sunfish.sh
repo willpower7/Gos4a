@@ -45,6 +45,17 @@ done
 [[ -d "$KEY_DIR" ]] || { echo "ERROR: missing key dir: $KEY_DIR (run scripts/generate-keys-sunfish.sh first)" >&2; exit 1; }
 [[ -f "$KEY_DIR/avb.pem" && -f "$KEY_DIR/avb_pkmd.bin" ]] || { echo "ERROR: missing avb.pem / avb_pkmd.bin in $KEY_DIR" >&2; exit 1; }
 
+KEY_DIR="$(realpath -m "$KEY_DIR")"
+OUT_DIR="$(realpath -m "$OUT_DIR")"
+TARGET_FILES_IN="$(realpath -m "$TARGET_FILES_IN")"
+OTATOOLS_SRC="$(realpath -m "$OTATOOLS_SRC")"
+if [[ -n "$PREV_TARGET_FILES" ]]; then
+  PREV_TARGET_FILES="$(realpath -m "$PREV_TARGET_FILES")"
+fi
+if [[ -n "$S2_FW_DIR" ]]; then
+  S2_FW_DIR="$(realpath -m "$S2_FW_DIR")"
+fi
+
 WORK_KEYS="$(mktemp -d /dev/shm/sunfish-release-keys.XXXXXXXXXX)"
 WORK_STAGE="$(mktemp -d)"
 cleanup() {
@@ -119,7 +130,43 @@ for test_apk in CarAppGridTestApp.apk PackageManagerTestApexApp.apk RangingTestA
 done
 
 echo "==> Signing target-files -> $SIGNED_TARGET_FILES"
-sign_target_files_apks "${EXTRA_SIGN_ARGS[@]}" "$TARGET_FILES_IN" "$SIGNED_TARGET_FILES"
+(cd "$AOSP_DIR" && sign_target_files_apks "${EXTRA_SIGN_ARGS[@]}" "$TARGET_FILES_IN" "$SIGNED_TARGET_FILES")
+
+echo "==> Verifying mac_permissions.xml signer certificates"
+python3 - "$SIGNED_TARGET_FILES" "$KEY_DIR" "$AOSP_DIR/build/make/target/product/security" <<'PYEOF'
+import subprocess
+import sys
+import zipfile
+
+signed_tf, key_dir, dev_dir = sys.argv[1:4]
+
+def der_hex(pem_path: str) -> str:
+    return subprocess.check_output(
+        ["openssl", "x509", "-in", pem_path, "-outform", "DER"]
+    ).hex().lower()
+
+plat_keys = ("platform", "sdk_sandbox", "bluetooth", "media", "networkstack", "nfc")
+
+with zipfile.ZipFile(signed_tf) as zf:
+    plat_xml = zf.read("SYSTEM/etc/selinux/plat_mac_permissions.xml").decode().lower()
+    vendor_xml = zf.read("VENDOR/etc/selinux/vendor_mac_permissions.xml").decode().lower()
+
+for key in plat_keys:
+    rel_hex = der_hex(f"{key_dir}/{key}.x509.pem")
+    dev_hex = der_hex(f"{dev_dir}/{key}.x509.pem")
+    if rel_hex not in plat_xml:
+        raise SystemExit(f"ERROR: release cert for {key} missing from plat_mac_permissions.xml")
+    if dev_hex in plat_xml:
+        raise SystemExit(f"ERROR: AOSP dev cert for {key} still present in plat_mac_permissions.xml")
+
+rel_plat_hex = der_hex(f"{key_dir}/platform.x509.pem")
+dev_plat_hex = der_hex(f"{dev_dir}/platform.x509.pem")
+if rel_plat_hex not in vendor_xml:
+    raise SystemExit("ERROR: release platform cert missing from vendor_mac_permissions.xml")
+if dev_plat_hex in vendor_xml:
+    raise SystemExit("ERROR: AOSP dev platform cert still present in vendor_mac_permissions.xml")
+print("==> mac_permissions.xml verification PASSED")
+PYEOF
 
 echo "==> Generating full OTA -> $OTA_ZIP"
 ota_from_target_files -k "$WORK_KEYS/releasekey" "$SIGNED_TARGET_FILES" "$OTA_ZIP"
