@@ -33,4 +33,4 @@ echo "Channel metadata (sunfish-stable):"
 cat "$OTA_DIR/sunfish-stable"
 echo
 echo "To serve over Tailscale HTTPS:"
-echo "  sudo tailscale serve --bg --https=443 \"$OTA_DIR\""
+echo "  sudo tailscale serve --bg --https=443 --set-path=/ota \"$OTA_DIR\""
